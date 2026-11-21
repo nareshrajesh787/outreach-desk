@@ -47,7 +47,8 @@ export async function GET(req: NextRequest) {
   const day = Math.floor(Date.now() / 864e5);
 
   const jobs: { track: "academia" | "corporate"; area: string; variant: string }[] = [];
-  for (const track of ["academia", "corporate"] as const) {
+  const tracks = (q.get("tracks") === "corporate" ? ["corporate"] : ["academia", "corporate"]) as ("academia" | "corporate")[];
+  for (const track of tracks) {
     const list = combos(track === "academia" ? REGIONS : KINDS);
     const start = (day * n * slots + slot * n + offset) % list.length;
     for (let i = 0; i < n; i++) { const [area, variant] = list[(start + i) % list.length]; jobs.push({ track, area, variant }); }
