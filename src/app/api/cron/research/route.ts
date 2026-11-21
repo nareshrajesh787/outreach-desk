@@ -23,9 +23,15 @@ const REGIONS = [
   "medical schools and hospital research groups", "remote-friendly labs anywhere in the U.S.",
 ];
 const KINDS = [
-  "early-stage startups with a founder or engineer to email", "Atlanta and Georgia startups and small companies (in person)", "small and mid-size software companies",
-  "fintech and finance startups and small firms", "AI startups and small AI companies", "small consulting and data-analytics firms",
-  "health, biotech and education-technology startups", "civic-tech startups and small technology nonprofits",
+  "Y Combinator-backed startups (recent batches and older alumni) with a founder or engineer to email",
+  "startups backed by Andreessen Horowitz (a16z)", "startups backed by Sequoia, Founders Fund, Greylock, Accel, Benchmark or Index Ventures",
+  "startups backed by General Catalyst, Lightspeed, Khosla Ventures, Bessemer, Kleiner Perkins or Lux Capital",
+  "seed and pre-seed startups backed by Techstars, 500 Global, South Park Commons, Precursor or other early-stage funds",
+  "late-stage venture-backed companies (Series C and beyond, growth-stage, unicorns) with an engineering or founder contact",
+  "Series A and Series B venture-backed startups hiring young engineers or interns",
+  "AI startups and AI-native companies (venture-backed)", "fintech and finance startups (venture-backed)",
+  "Atlanta and Georgia startups, including venture-backed ones (in person)", "developer-tools, infrastructure and cloud startups (venture-backed)",
+  "health, biotech, climate and education-technology startups (venture-backed)", "small and mid-size software companies and consulting or data-analytics firms",
 ];
 
 const combos = (variants: string[]) => [...MAIN_AREAS.flatMap((a) => variants.map((v) => [a, v])), ...variants.map((v) => [ROBOTICS, v])];
@@ -51,7 +57,7 @@ export async function GET(req: NextRequest) {
   await pool(jobs, 5, async ({ track, area, variant }) => {
     const ask = track === "academia"
       ? `Find up to 10 real professors, postdocs, research scientists or lab leads (focus on: ${variant}) working in "${area}" who plausibly take a high school senior (a strong student with Georgia Tech dual enrollment in computer science and math, a software engineering internship, and startup and student leadership experience) as a summer 2027 research assistant, paid or unpaid, in person or remote. Judge fit on the student's overall profile and general readiness, not on any one project. Only individual people who personally run or work in a research group: never admissions offices, summer or outreach programs, program coordinators, REU or fellowship programs, or department-wide inboxes. Prefer labs with public contact emails, undergraduate or high-school student pages, or past high-school interns. Include lesser-known labs, not just famous ones. At most one person per lab.`
-      : `Find up to 10 real startups, small businesses and small-to-mid-size companies (focus on: ${variant}) with work in "${area}" that could plausibly give a high school senior a summer 2027 internship or part-time engineering, data, or business work. Each must have a named founder, CTO, engineering manager or hiring manager with a publicly listed email. Prefer companies under 500 employees and paid roles. Do NOT include large corporations' formal internship, university-recruiting or early-talent programs, academies, fellowships, accelerators, pre-college programs, or generic inboxes such as info@, careers@ or recruiting@. At most one person per company.`;
+      : `Find up to 10 real startups, small businesses and small-to-mid-size companies (focus on: ${variant}) with work in "${area}" that could plausibly give a high school senior a summer 2027 internship or part-time engineering, data, or business work. Each must have a named founder, CTO, engineering manager or hiring manager with a publicly listed email. Strongly prefer venture-backed startups (backed by Y Combinator, a16z, Sequoia, Founders Fund, General Catalyst, Techstars and similar funds), both early-stage (pre-seed to Series B) and late-stage (Series C and beyond, including well-known growth-stage companies), and name the lead investors in the notes when known. Late-stage companies are fine as long as the contact is a founder, CTO, engineering leader or hiring manager at the company itself (not a university-recruiting program). Prefer paid roles. Do NOT include large corporations' formal internship, university-recruiting or early-talent programs, academies, fellowships, accelerators, pre-college programs, or generic inboxes such as info@, careers@ or recruiting@. At most one person per company.`;
     const prompt = `${ask}
 Use web search. Only include people or organizations you actually found evidence for. Never invent an email address; leave "email" empty unless it is publicly listed on a page you saw.
 Return ONLY a JSON array of objects: {"name","role","org","email","url","field","paid":"paid|unpaid|unknown","location","remote":true|false,"fit":0-100,"why":"one sentence on why they fit this student"}.
