@@ -44,6 +44,13 @@ export async function GET(req: NextRequest) {
   const slot = Number(q.get("slot")) || 0;
   const slots = Number(q.get("slots")) || 3;
   const offset = Number(q.get("offset")) || 0;
+  // Cost guard: web-search calls are the expensive part. Skip finding more leads while a big unresearched backlog is waiting.
+  const maxBacklog = Number(q.get("maxBacklog")) || 80;
+  const [{ c: backlog }] = await sql()`SELECT count(*)::int AS c FROM leads WHERE status='found'`;
+  if (backlog >= maxBacklog && q.get("force") !== "1") {
+    await logEvent("research", `Research skipped: ${backlog} leads already waiting for research (limit ${maxBacklog})`);
+    return NextResponse.json({ skipped: true, backlog });
+  }
   const day = Math.floor(Date.now() / 864e5);
 
   const jobs: { track: "academia" | "corporate"; area: string; variant: string }[] = [];
