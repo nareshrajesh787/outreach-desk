@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql, saveSettings, logEvent, migrate } from "@/lib/db";
 import { isDecline } from "@/lib/replies";
+import { syncIndex } from "@/lib/chatindex";
 export const maxDuration = 30;
 export async function POST(req: NextRequest) {
   if (req.headers.get("authorization") !== `Bearer ${process.env.SENDER_TOKEN}`) return new NextResponse("no", { status: 401 });
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
       await sql()`UPDATE leads SET status='closed' WHERE id=(SELECT lead_id FROM emails WHERE id=${id})`;
     }
     await logEvent("reply", `Reply on email ${id}: ${cls}`);
+    try { const lid = (await sql()`SELECT lead_id FROM emails WHERE id=${id}`)[0]?.lead_id; if (lid) await syncIndex([Number(lid)]); } catch { /* the index also refreshes itself on the next question */ }
   } else if (b.result === "bounced") {
     await sql()`UPDATE emails SET status='bounced' WHERE id=${id}`;
     await logEvent("bounce", `Email ${id} bounced`);

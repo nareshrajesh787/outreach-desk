@@ -18,15 +18,16 @@ type BaseRow = { id: number; lead_id: number; kind: string; subject: string; bod
  * One thread per lead: every message we sent (first email and follow-ups), everything they wrote back,
  * and our reply drafts, in order. `all: true` also returns conversations nobody has answered yet.
  */
-export async function getThreads(opts: { all?: boolean } = {}): Promise<Thread[]> {
+export async function getThreads(opts: { all?: boolean; leadIds?: number[] } = {}): Promise<Thread[]> {
   if (!hasDb()) return [];
   await migrate();
+  const ids = opts.leadIds ?? null;
   const base = (await sql()`SELECT e.id, e.lead_id, e.kind, e.subject, e.body, e.sent_at, e.status, e.handled, e.reply_class, e.reply_summary, l.name, l.org, l.track, l.email
     FROM emails e JOIN leads l ON l.id=e.lead_id
-    WHERE e.kind<>'reply' AND (e.status IN ('sent','replied','bounced') OR EXISTS (SELECT 1 FROM replies r WHERE r.email_id=e.id))
+    WHERE (${ids}::int[] IS NULL OR e.lead_id = ANY(${ids}::int[])) AND e.kind<>'reply' AND (e.status IN ('sent','replied','bounced') OR EXISTS (SELECT 1 FROM replies r WHERE r.email_id=e.id))
     ORDER BY e.sent_at NULLS LAST, e.id`) as unknown as BaseRow[];
-  const msgs = (await sql()`SELECT * FROM replies ORDER BY received_at`) as unknown as Reply[];
-  const drafts = (await sql()`SELECT * FROM emails WHERE kind='reply' OR (kind IN ('fu1','fu2') AND status IN ('review','held','queued')) ORDER BY created_at`) as unknown as Email[];
+  const msgs = (await sql()`SELECT * FROM replies WHERE (${ids}::int[] IS NULL OR lead_id = ANY(${ids}::int[])) ORDER BY received_at`) as unknown as Reply[];
+  const drafts = (await sql()`SELECT * FROM emails WHERE (kind='reply' OR (kind IN ('fu1','fu2') AND status IN ('review','held','queued'))) AND (${ids}::int[] IS NULL OR lead_id = ANY(${ids}::int[])) ORDER BY created_at`) as unknown as Email[];
 
   const byLead = new Map<number, BaseRow[]>();
   for (const b of base) byLead.set(b.lead_id, [...(byLead.get(b.lead_id) ?? []), b]);

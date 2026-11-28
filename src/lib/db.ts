@@ -43,6 +43,11 @@ export async function migrate() {
     created_at TIMESTAMPTZ DEFAULT now(), UNIQUE (email_id, received_at))`;
   await q`ALTER TABLE emails ADD COLUMN IF NOT EXISTS parent_id INT`;
   await q`ALTER TABLE emails ADD COLUMN IF NOT EXISTS to_addr TEXT`;
+  await q`CREATE TABLE IF NOT EXISTS thread_docs (
+    lead_id INT PRIMARY KEY REFERENCES leads(id) ON DELETE CASCADE, name TEXT, org TEXT, track TEXT, state TEXT, summary TEXT,
+    doc TEXT, last_at TIMESTAMPTZ, indexed_at TIMESTAMPTZ DEFAULT now(),
+    tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', coalesce(name,'') || ' ' || coalesce(org,'') || ' ' || coalesce(doc,''))) STORED)`;
+  await q`CREATE INDEX IF NOT EXISTS thread_docs_tsv ON thread_docs USING GIN (tsv)`;
   migrated = true;
 }
 

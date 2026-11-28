@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MessageBody } from "../md";
 import { getEmails } from "@/lib/db";
 import { getThreads, needsAction, outcomeOf, POSITIVE, OUTCOME_LABEL, type Outcome, type Thread } from "@/lib/threads";
 import { needsDraft } from "@/lib/replies";
@@ -53,15 +54,15 @@ export default async function Replies({ searchParams }: { searchParams: Promise<
           {sel.items.map((it, i) => it.type === "draft" ? null : (
             <div key={i} className="card" style={{ margin: 0, borderLeft: it.type === "in" ? "3px solid var(--accent, #3b7)" : undefined }}>
               <div className="row" style={{ justifyContent: "space-between" }}><b>{it.type === "out" ? "You" : sel.name}</b><small className="mute">{when(it.at)}</small></div>
-              {it.type === "out" && <><div className="mute">{it.kind === "initial" ? "First email" : "Follow-up"} · {it.subject}</div><pre style={{ whiteSpace: "pre-wrap", margin: "8px 0 0", font: "inherit" }}>{it.body}</pre></>}
+              {it.type === "out" && <><div className="mute">{it.kind === "initial" ? "First email" : "Follow-up"} · {it.subject}</div><MessageBody text={it.body} /></>}
               {it.type === "in" && (it.summaryOnly
                 ? <p className="mute" style={{ margin: "8px 0 0" }}>Summary only: {it.summary || "no summary saved"}. The full message appears after the next inbox check.</p>
-                : <><pre style={{ whiteSpace: "pre-wrap", margin: "8px 0 0", font: "inherit" }}>{it.body}</pre>{it.summary && <p className="mute" style={{ margin: "8px 0 0" }}>{it.summary}</p>}</>)}
+                  : <><MessageBody text={it.body} />{it.summary && <p className="mute" style={{ margin: "8px 0 0" }}>{it.summary}</p>}</>)}
             </div>))}
           {sel.items.filter((it) => it.type === "draft" && it.email.status === "sent").map((it, i) => it.type === "draft" && (
             <div key={"s" + i} className="card" style={{ margin: 0 }}>
               <div className="row" style={{ justifyContent: "space-between" }}><b>You (reply sent)</b><small className="mute">{when(it.at)}</small></div>
-              <pre style={{ whiteSpace: "pre-wrap", margin: "8px 0 0", font: "inherit" }}>{it.email.body}</pre>
+              <MessageBody text={it.email.body} />
             </div>))}
         </div>
         {sel.draft && sel.draft.status !== "sent" ? (
