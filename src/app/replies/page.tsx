@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getEmails } from "@/lib/db";
 import { getThreads, needsAction, outcomeOf, POSITIVE, OUTCOME_LABEL, type Outcome, type Thread } from "@/lib/threads";
 import { needsDraft } from "@/lib/replies";
-import { approveEmail, holdEmail, skipEmail, saveEmail, markHandled, draftReplyNow } from "@/lib/actions";
+import { approveEmail, holdEmail, skipEmail, saveEmail, markHandled, draftReplyNow, draftFollowUpNow } from "@/lib/actions";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const tone = (s: string) => (s === "review" || s === "held" ? "warn" : s === "bounced" ? "bad" : s === "queued" || s === "sent" ? "ok" : "");
@@ -14,7 +14,7 @@ export default async function Replies({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const all = await getThreads({ all: true });
   const FOLDERS: [string, string, (t: Thread) => boolean][] = [
-    ["needs", "Needs you", needsAction], ["positive", "Positive", (t) => POSITIVE.includes(outcomeOf(t))], ["replied", "Replied", (t) => t.replied], ["waiting", "Waiting on them", (t) => !t.replied], ["all", "All mail", () => true],
+    ["needs", "Needs you", needsAction], ["positive", "Positive", (t) => POSITIVE.includes(outcomeOf(t))], ["replied", "Replied", (t) => t.replied], ["due", "Follow up due", (t) => t.fu.due], ["followed", "Followed up", (t) => t.fu.sent > 0], ["waiting", "Waiting on them", (t) => !t.replied], ["all", "All mail", () => true],
   ];
   const pinned = sp.lead ? all.find((t) => t.lead_id === Number(sp.lead)) : undefined;
   const folder = sp.f ?? (pinned ? (pinned.replied ? "replied" : "waiting") : all.some(needsAction) ? "needs" : "replied");
@@ -42,7 +42,7 @@ export default async function Replies({ searchParams }: { searchParams: Promise<
           <Link key={t.id} href={`/replies?f=${folder}&id=${t.id}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`} className={"item" + (sel && t.id === sel.id ? " on" : "")}>
             <b>{t.name}</b><small>{t.org}</small><small>{t.reply_summary ? t.reply_summary.slice(0, 90) : t.subject}</small>
             <span className="meta">
-              <span className={"pill " + clsTone(t.reply_class)}>{t.replied ? OUTCOME_LABEL[outcomeOf(t)] : "sent"}</span>
+              <span className={"pill " + clsTone(t.reply_class)}>{t.replied ? OUTCOME_LABEL[outcomeOf(t)] : t.fu.sent ? `followed up x${t.fu.sent}` : "sent"}</span>
               {t.handled ? <span className="pill">done</span> : t.draft ? <span className={"pill " + tone(t.draft.status)}>reply {label(t.draft.status)}</span> : waiting(t) ? <span className="pill warn">needs reply</span> : null}
             </span>
           </Link>))}
@@ -85,6 +85,8 @@ export default async function Replies({ searchParams }: { searchParams: Promise<
             {sel.latestReply && (!sel.draft || sel.draft.status === "sent") && !sel.handled && (
               <form action={draftReplyNow}><input type="hidden" name="reply_id" value={sel.latestReply.id} /><input type="hidden" name="thread" value={sel.id} />
                 <button className="primary">{needsDraft(sel.latestReply.reply_class) ? "Draft a reply" : "Draft a reply anyway"}</button></form>)}
+            {!sel.replied && sel.fu.sent < 2 && !sel.fu.pending && <form action={draftFollowUpNow}><input type="hidden" name="lead_id" value={sel.lead_id} /><input type="hidden" name="thread" value={sel.id} /><button className="primary">{sel.fu.sent ? "Draft final follow-up" : "Draft follow-up"}</button></form>}
+            {!sel.replied && <span className="count" style={{ marginLeft: 0 }}>{sel.fu.sent ? `Followed up ${sel.fu.sent} time${sel.fu.sent > 1 ? "s" : ""}. ` : "Not followed up yet. "}{sel.fu.lastOutAt ? `Last sent ${when(sel.fu.lastOutAt)}.` : ""}</span>}
             {sel.replied && !sel.handled && <form action={markHandled}><input type="hidden" name="id" value={sel.id} /><button>Mark done, no reply needed</button></form>}
             {sel.latestReply && !needsDraft(sel.latestReply.reply_class) && <span className="count" style={{ marginLeft: 0 }}>This looks like a decline or automatic reply, so nothing was drafted.</span>}
           </div>

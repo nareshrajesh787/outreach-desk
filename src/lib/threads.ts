@@ -9,6 +9,7 @@ export type Item =
 export type Thread = {
   id: number; lead_id: number; name: string; org: string | null; track: string; email: string | null; subject: string; status: string; handled: boolean;
   reply_class: string | null; reply_summary: string | null; last_at: string; items: Item[]; latestReply: Reply | null; draft: Email | null; replied: boolean;
+  fu: { sent: number; pending: Email | null; lastOutAt: string | null; due: boolean };
 };
 
 type BaseRow = { id: number; lead_id: number; kind: string; subject: string; body: string; sent_at: string | null; status: string; handled: boolean; reply_class: string | null; reply_summary: string | null; name: string; org: string | null; track: string; email: string | null };
@@ -25,7 +26,7 @@ export async function getThreads(opts: { all?: boolean } = {}): Promise<Thread[]
     WHERE e.kind<>'reply' AND (e.status IN ('sent','replied','bounced') OR EXISTS (SELECT 1 FROM replies r WHERE r.email_id=e.id))
     ORDER BY e.sent_at NULLS LAST, e.id`) as unknown as BaseRow[];
   const msgs = (await sql()`SELECT * FROM replies ORDER BY received_at`) as unknown as Reply[];
-  const drafts = (await sql()`SELECT * FROM emails WHERE kind='reply' ORDER BY created_at`) as unknown as Email[];
+  const drafts = (await sql()`SELECT * FROM emails WHERE kind='reply' OR (kind IN ('fu1','fu2') AND status IN ('review','held','queued')) ORDER BY created_at`) as unknown as Email[];
 
   const byLead = new Map<number, BaseRow[]>();
   for (const b of base) byLead.set(b.lead_id, [...(byLead.get(b.lead_id) ?? []), b]);
@@ -42,6 +43,11 @@ export async function getThreads(opts: { all?: boolean } = {}): Promise<Thread[]
     const flagged = rows.find((r) => r.status === "replied");
     if (!mine.length && flagged) items.push({ type: "in", at: flagged.sent_at ?? new Date().toISOString(), id: 0, from: first.email, body: "", reply_class: flagged.reply_class, summary: flagged.reply_summary, summaryOnly: true });
     const myDrafts = drafts.filter((d) => d.lead_id === leadId || (d.parent_id != null && mine.some((m) => m.id === d.parent_id)));
+    const fuSent = rows.filter((r) => ["fu1", "fu2"].includes(r.kind) && r.sent_at).length;
+    const pendingFu = myDrafts.filter((d) => d.kind !== "reply").pop() ?? null;
+    const lastOutAt = rows.filter((r) => r.sent_at).map((r) => r.sent_at as string).sort().pop() ?? null;
+    const bounced = rows.some((r) => r.status === "bounced");
+    const due = !replied && !bounced && !pendingFu && fuSent < 2 && !!lastOutAt && Date.now() - +new Date(lastOutAt) >= 7 * 864e5;
     for (const d of myDrafts) items.push({ type: "draft", at: d.sent_at ?? d.created_at ?? new Date().toISOString(), email: d });
     if (!items.length) continue;
     items.sort((x, y) => +new Date(x.at) - +new Date(y.at));
@@ -53,6 +59,7 @@ export async function getThreads(opts: { all?: boolean } = {}): Promise<Thread[]
       status: replied ? "replied" : rows[rows.length - 1].status, handled: rows.every((r) => r.handled || r.status !== "replied"),
       reply_class: latestReply?.reply_class ?? anchor.reply_class, reply_summary: latestReply?.summary ?? anchor.reply_summary,
       last_at: items[items.length - 1].at, items, latestReply, draft, replied,
+      fu: { sent: fuSent, pending: pendingFu, lastOutAt, due },
     });
   }
   out.sort((a, b) => +new Date(b.last_at) - +new Date(a.last_at));

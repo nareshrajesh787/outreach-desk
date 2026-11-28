@@ -101,3 +101,12 @@ export async function draftReplyNow(fd: FormData) {
   revalidatePath("/", "layout");
   redirect(`/replies?id=${String(fd.get("thread") ?? "")}`);
 }
+
+// Draft a follow-up for one conversation right now (it waits for approval like any draft).
+export async function draftFollowUpNow(fd: FormData) {
+  await guard();
+  const { draftFollowUps } = await import("@/lib/followups");
+  await draftFollowUps({ leadId: Number(fd.get("lead_id")) });
+  revalidatePath("/", "layout");
+  redirect(`/replies?f=waiting&id=${String(fd.get("thread") ?? "")}`);
+}
