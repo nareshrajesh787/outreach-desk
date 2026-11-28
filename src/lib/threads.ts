@@ -81,3 +81,24 @@ export function needsAction(t: Thread): boolean {
   if (lastMine && +new Date(lastMine.at) > +new Date(lastIn.received_at)) return false; // already answered
   return needsDraft(lastIn.reply_class);
 }
+
+export type Outcome = "meeting" | "opening" | "referral" | "interested" | "question" | "declined" | "auto" | "waiting";
+const MEET = /\b(zoom|teams call|phone call|call|meet(ing)?|chat|talk|catch up|schedule|availab\w+|calendly|office hours|visit)\b/i;
+const OPEN = /\b(position|opening|openings|intern(ship)?|volunteer|research assistant|assistant|spot|slot|room for|open to|happy to (have|host|take|work)|welcome|apply|application)\b/i;
+/** Best-guess outcome from the latest reply: class first, then wording. Heuristic, so treat counts as a guide. */
+export function outcomeOf(t: Thread): Outcome {
+  if (!t.replied) return "waiting";
+  const text = [...t.items].reverse().find((i) => i.type === "in");
+  const body = text && text.type === "in" ? `${text.body} ${text.summary ?? ""}` : t.reply_summary ?? "";
+  const cls = (t.reply_class ?? "").toLowerCase();
+  if (/declin|reject|^no\b/.test(cls)) return "declined";
+  if (/auto/.test(cls)) return "auto";
+  if (/referral/.test(cls)) return "referral";
+  if (MEET.test(body)) return "meeting";
+  if (/interest/.test(cls) && OPEN.test(body)) return "opening";
+  if (/interest/.test(cls)) return "interested";
+  if (/question/.test(cls)) return "question";
+  return OPEN.test(body) ? "opening" : "interested";
+}
+export const POSITIVE: Outcome[] = ["meeting", "opening", "referral", "interested"];
+export const OUTCOME_LABEL: Record<Outcome, string> = { meeting: "Meeting or call", opening: "Opening or possibility", referral: "Referral", interested: "Interested", question: "Question for you", declined: "Declined", auto: "Auto-reply", waiting: "No reply yet" };

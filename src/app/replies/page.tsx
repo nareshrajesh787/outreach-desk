@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getEmails } from "@/lib/db";
-import { getThreads, needsAction, type Thread } from "@/lib/threads";
+import { getThreads, needsAction, outcomeOf, POSITIVE, OUTCOME_LABEL, type Outcome, type Thread } from "@/lib/threads";
 import { needsDraft } from "@/lib/replies";
 import { approveEmail, holdEmail, skipEmail, saveEmail, markHandled, draftReplyNow } from "@/lib/actions";
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export default async function Replies({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const all = await getThreads({ all: true });
   const FOLDERS: [string, string, (t: Thread) => boolean][] = [
-    ["needs", "Needs you", needsAction], ["replied", "Replied", (t) => t.replied], ["waiting", "Waiting on them", (t) => !t.replied], ["all", "All mail", () => true],
+    ["needs", "Needs you", needsAction], ["positive", "Positive", (t) => POSITIVE.includes(outcomeOf(t))], ["replied", "Replied", (t) => t.replied], ["waiting", "Waiting on them", (t) => !t.replied], ["all", "All mail", () => true],
   ];
   const pinned = sp.lead ? all.find((t) => t.lead_id === Number(sp.lead)) : undefined;
   const folder = sp.f ?? (pinned ? (pinned.replied ? "replied" : "waiting") : all.some(needsAction) ? "needs" : "replied");
@@ -31,6 +31,10 @@ export default async function Replies({ searchParams }: { searchParams: Promise<
       {FOLDERS.map(([k, name, f]) => <Link key={k} href={`/replies?f=${k}`} className={"pill " + (k === folder ? "ok" : "")} style={{ fontSize: 14, padding: "5px 14px" }}>{name} {all.filter(f).length}</Link>)}
       <form action="/replies" style={{ marginLeft: "auto", display: "flex", gap: 8 }}><input type="hidden" name="f" value={folder} /><input name="q" defaultValue={sp.q ?? ""} placeholder="Search name, school, text" aria-label="Search" style={{ width: 240 }} /></form>
     </div>
+    <div className="bar" style={{ marginBottom: 12 }} aria-label="Outcomes">
+      {(["meeting", "opening", "referral", "interested", "question", "declined", "auto"] as Outcome[]).map((o) => <span key={o} className={"pill " + (o === "declined" ? "bad" : o === "question" || o === "auto" ? "" : "ok")}>{OUTCOME_LABEL[o]} {all.filter((t) => outcomeOf(t) === o).length}</span>)}
+      <span className="mute" style={{ fontSize: 13 }}>{all.filter((t) => t.replied).length} replies out of {all.length} conversations</span>
+    </div>
     {threads.length === 0 ? <div className="card"><p className="mute" style={{ margin: 0 }}>{q ? "Nothing matches that search." : folder === "needs" ? "Nothing needs you. Declines and automatic replies are in Replied." : "No conversations here yet."}</p></div> :
     <div className="split">
       <nav className="list" aria-label="Conversations">
@@ -38,7 +42,7 @@ export default async function Replies({ searchParams }: { searchParams: Promise<
           <Link key={t.id} href={`/replies?f=${folder}&id=${t.id}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`} className={"item" + (sel && t.id === sel.id ? " on" : "")}>
             <b>{t.name}</b><small>{t.org}</small><small>{t.reply_summary ? t.reply_summary.slice(0, 90) : t.subject}</small>
             <span className="meta">
-              <span className={"pill " + clsTone(t.reply_class)}>{t.replied ? (t.reply_class ?? "reply") : "sent"}</span>
+              <span className={"pill " + clsTone(t.reply_class)}>{t.replied ? OUTCOME_LABEL[outcomeOf(t)] : "sent"}</span>
               {t.handled ? <span className="pill">done</span> : t.draft ? <span className={"pill " + tone(t.draft.status)}>reply {label(t.draft.status)}</span> : waiting(t) ? <span className="pill warn">needs reply</span> : null}
             </span>
           </Link>))}

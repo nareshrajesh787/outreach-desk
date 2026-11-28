@@ -1,4 +1,4 @@
-import { getThreads, needsAction } from "@/lib/threads";
+import { getThreads, needsAction, outcomeOf, POSITIVE } from "@/lib/threads";
 import Link from "next/link";
 import { getLeads, getEmails, getEvents, getSettings } from "@/lib/db";
 import { setEmailStatus } from "@/lib/actions";
@@ -35,6 +35,10 @@ export default async function Today() {
         <div className="big">{review}</div><p>{review === 1 ? "draft is" : "drafts are"} waiting for your review{replies.length ? `, and ${replies.length} ${replies.length === 1 ? "reply needs" : "replies need"} a look` : ""}.</p>
         <Link className="btn primary" href={review ? "/outreach?tab=review" : "/replies"}>{review ? "Start review" : "Open replies"}</Link></>}
     </div>
+
+    <h2>How replies are going</h2>
+    {(() => { const all = threads.filter((t) => t.replied); const c = (o: string) => all.filter((t) => outcomeOf(t) === o).length; const pos = all.filter((t) => POSITIVE.includes(outcomeOf(t))).length;
+      return <p>{all.length === 0 ? "No replies yet." : <><b>{pos}</b> of {all.length} replies are positive: {c("meeting")} meeting or call, {c("opening")} opening, {c("referral")} referral, {c("interested")} interested. {c("question")} questions, {c("declined")} declined, {c("auto")} auto-replies. <Link href="/replies?f=positive">See the positive ones</Link></>}</p>; })()}
 
     <h2>Sends next morning <span className="c">{queued.length}</span></h2>
     {queued.length === 0 ? <p className="mute">Nothing approved yet.</p> : <table><tbody>{queued.map((e) => (
