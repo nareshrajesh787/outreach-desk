@@ -1,3 +1,4 @@
+import { getThreads, needsAction } from "@/lib/threads";
 import Link from "next/link";
 import { getLeads, getEmails, getEvents, getSettings } from "@/lib/db";
 import { setEmailStatus } from "@/lib/actions";
@@ -5,10 +6,10 @@ import Count from "./count";
 export const dynamic = "force-dynamic";
 const fmt = (s: string | null) => (s ? new Date(s).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 export default async function Today() {
-  const [leads, emails, events, s] = await Promise.all([getLeads(), getEmails(), getEvents(12), getSettings()]);
+  const [leads, emails, events, s, threads] = await Promise.all([getLeads(), getEmails(), getEvents(12), getSettings(), getThreads()]);
   const n = (f: (e: (typeof emails)[number]) => boolean) => emails.filter(f).length;
   const review = n((e) => e.status === "review");
-  const replies = emails.filter((e) => e.status === "replied" && !e.handled);
+  const replies = threads.filter(needsAction);
   const queued = emails.filter((e) => e.status === "queued");
   const researched = leads.filter((l) => ["researched", "drafted", "contacted", "replied"].includes(l.status)).length;
   const stages: [string, number][] = [
